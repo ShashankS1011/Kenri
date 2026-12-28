@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/json"
+	"sort"
 	"strings"
 
 	"github.com/SynthReaper/Kenri/packages/engine"
@@ -95,9 +96,14 @@ func parseRulepacks(rulepacksJSON string) ([]pendingRulepack, string) {
 		return nil, MarshalError("invalid rulepacks json")
 	}
 	pending := make([]pendingRulepack, 0, len(raws))
+	nullSeen := false
 	for _, raw := range raws {
 		if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
-			return nil, MarshalError("rulepack entry must not be null")
+			// Keep decoding later entries: a malformed entry anywhere
+			// outranks the null-entry error, as when the whole array was
+			// unmarshalled into []*Rulepack in one pass.
+			nullSeen = true
+			continue
 		}
 		key, compiled, hit := sharedCompiledCache.lookup(raw)
 		if hit {
@@ -109,6 +115,9 @@ func parseRulepacks(rulepacksJSON string) ([]pendingRulepack, string) {
 			return nil, MarshalError("invalid rulepacks json")
 		}
 		pending = append(pending, pendingRulepack{key: key, rp: &rp})
+	}
+	if nullSeen {
+		return nil, MarshalError("rulepack entry must not be null")
 	}
 	return pending, ""
 }
@@ -128,28 +137,42 @@ func ScreenJSON(rulepacksJSON, jurisdiction, inputsJSON, asOf, optionsJSON strin
 		return MarshalError("invalid options json")
 	}
 	want := strings.ToUpper(strings.TrimSpace(jurisdiction))
-	matching := make([]*engine.CompiledRulepack, 0, len(pending))
+	matching := make([]*pendingRulepack, 0, len(pending))
 	for i := range pending {
 		p := &pending[i]
 		if want != "" && strings.ToUpper(strings.TrimSpace(p.rulepack().Jurisdiction)) != want {
 			continue
 		}
+		matching = append(matching, p)
+	}
+	if !explicitOnly && want == "" {
+		// Declared screening groups by jurisdiction in sorted order
+		// (SchemeIndex.Screen); explicit screening keeps caller order.
+		sort.SliceStable(matching, func(i, j int) bool {
+			return strings.ToUpper(strings.TrimSpace(matching[i].rulepack().Jurisdiction)) <
+				strings.ToUpper(strings.TrimSpace(matching[j].rulepack().Jurisdiction))
+		})
+	}
+	// Compile and evaluate one pack at a time so the first error in
+	// screening order surfaces, as before caching.
+	decisions := make([]engine.Decision, 0, len(matching))
+	for _, p := range matching {
 		if p.compiled == nil {
 			p.compiled, err = sharedCompiledCache.store(p.key, p.rp)
 			if err != nil {
 				return MarshalError(err.Error())
 			}
 		}
-		matching = append(matching, p.compiled)
-	}
-	var decisions []engine.Decision
-	if explicitOnly {
-		decisions, err = engine.ScreenExplicitCompiledList(matching, jurisdiction, in, asOf, opts)
-	} else {
-		decisions, err = engine.BuildSchemeIndexCompiled(matching).Screen(jurisdiction, in, asOf, opts)
-	}
-	if err != nil {
-		return MarshalError(err.Error())
+		var dec engine.Decision
+		if explicitOnly {
+			dec, err = p.compiled.EvaluateExplicit(in, asOf, opts)
+		} else {
+			dec, err = p.compiled.Evaluate(in, asOf, opts)
+		}
+		if err != nil {
+			return MarshalError(err.Error())
+		}
+		decisions = append(decisions, dec)
 	}
 	out, err := json.Marshal(decisions)
 	if err != nil {
