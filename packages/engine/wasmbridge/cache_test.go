@@ -207,3 +207,27 @@ func BenchmarkScreenJSONRepeatedCached(b *testing.B) {
 		benchmarkSink = ScreenJSON(raw, "us", `{"income":500}`, "2026-06-15", "", true)
 	}
 }
+func TestScreenJSONErrorPrecedencePreserved(t *testing.T) {
+	// A malformed entry outranks an earlier null entry.
+	if got := ScreenJSON(`[null,1]`, "us", `{}`, "2026-06-15", "", true); !strings.Contains(got, "invalid rulepacks json") {
+		t.Fatalf("expected invalid rulepacks json, got %s", got)
+	}
+	// The first pack's evaluation error surfaces before the second
+	// pack's compile error, in both screening modes.
+	first := sampleRulepackForWasmTest()
+	first.ID = "test.scheme.cache-order-first"
+	first.Criteria[0].When = "1"
+	second := sampleRulepackForWasmTest()
+	second.ID = "test.scheme.cache-order-second"
+	second.Criteria[0].When = ""
+	raw, err := json.Marshal([]*engine.Rulepack{first, second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, explicitOnly := range []bool{true, false} {
+		got := ScreenJSON(string(raw), "us", `{"income":500}`, "2026-06-15", "", explicitOnly)
+		if !strings.Contains(got, "must evaluate to bool") {
+			t.Fatalf("explicitOnly=%v: expected first pack evaluation error, got %s", explicitOnly, got)
+		}
+	}
+}
