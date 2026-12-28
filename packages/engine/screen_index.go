@@ -279,3 +279,10 @@ func ScreenExplicitCompiledList(
 	}
 	return out, nil
 }
+// EvaluateExplicit evaluates a compiled rulepack with only the caller's
+// explicit non-reserved inputs, as explicit screening does. It lets callers
+// that cache compilations (wasmbridge) compile and evaluate one pack at a
+// time, preserving first-error order.
+func (c *CompiledRulepack) EvaluateExplicit(in Inputs, asOf string, opt Options) (Decision, error) {
+	return c.Evaluate(explicitScreenInputs(c.rp, in), asOf, opt)
+}
