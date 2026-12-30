@@ -21,10 +21,10 @@ const OUTCOME_LEVEL: Record<WasmDecision["outcome"], number> = {
 };
 
 const OUTCOME_COLOR: Record<WasmDecision["outcome"], string> = {
-  eligible: "#2f5d32",
-  needs_info: "#7a4a12",
-  not_in_force: "#523665",
-  ineligible: "#7a3040",
+  eligible: "var(--cliff-success)",
+  needs_info: "var(--cliff-warning)",
+  not_in_force: "var(--cliff-neutral)",
+  ineligible: "var(--cliff-danger)",
 };
 
 const SVG_WIDTH = 360;

@@ -271,6 +271,10 @@ test('CSS tokens meet WCAG AA contrast ratios and global :focus-visible outline 
     ['--violet', '--paper'],
     ['--violet', '--white'],
     ['--white', '--ink'],
+    ['--cliff-success', '--paper'],
+    ['--cliff-warning', '--paper'],
+    ['--cliff-danger', '--paper'],
+    ['--cliff-neutral', '--paper'],
   ];
 
   for (const [fgToken, bgToken] of normalTextPairs) {
@@ -301,4 +305,32 @@ test('directional icons and hover shifts mirror in RTL locales', () => {
   assert.ok(cliff.includes('<bdi>{fmt(cliff.fromValue)}</bdi>'));
   assert.ok(cliff.includes('className="cliff-separator"'));
   assert.ok(cliff.includes('<bdi>{fmt(cliff.toValue)}</bdi>'));
+});
+
+test('cliff outcome and update toast colors follow the active theme', () => {
+  const css = fs.readFileSync(path.join(webRoot, 'src/app/globals.css'), 'utf8');
+  const darkStart = css.indexOf('prefers-color-scheme: dark');
+  assert.ok(darkStart >= 0, 'missing dark token block');
+  const darkTokens = new Map();
+  for (const m of css.slice(darkStart, darkStart + 1600).matchAll(/(--[a-z-]+): (#[0-9a-fA-F]{3,6});/g)) {
+    if (!darkTokens.has(m[1])) darkTokens.set(m[1], m[2]);
+  }
+  for (const token of ['--cliff-success', '--cliff-warning', '--cliff-danger', '--cliff-neutral']) {
+    const ratio = contrastRatio(darkTokens.get(token), darkTokens.get('--paper'));
+    assert.ok(ratio >= 4.5, token + ' dark contrast ' + ratio.toFixed(2) + ' is below 4.5:1');
+  }
+  const cliff = fs.readFileSync(path.join(webRoot, 'src/app/programs/detail/cliff-effect-curve.tsx'), 'utf8');
+  for (const token of ['--cliff-success', '--cliff-warning', '--cliff-danger', '--cliff-neutral']) {
+    assert.ok(cliff.includes('var(' + token + ')'), 'cliff curve should use ' + token);
+  }
+  for (const hex of ['#2f5d32', '#7a4a12', '#7a3040']) {
+    assert.ok(!cliff.includes(hex), 'cliff curve should not hardcode ' + hex);
+  }
+  const sw = fs.readFileSync(path.join(webRoot, 'src/app/sw-register.tsx'), 'utf8');
+  assert.ok(sw.includes('className="sw-update-toast"'));
+  assert.ok(!sw.includes('marginLeft'));
+  assert.ok(!sw.includes('#24152f'));
+  assert.ok(css.includes('.sw-update-toast {'));
+  assert.ok(css.includes('background: var(--ink); color: var(--paper);'));
+  assert.ok(css.includes('margin-inline-start: auto;'));
 });

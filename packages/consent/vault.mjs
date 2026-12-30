@@ -1,6 +1,6 @@
 // ADR-0006: AES-256-GCM vault with PBKDF2-HMAC-SHA256 (>= 600,000 iterations),
 // WebAuthn PRF support, AES-GCM AAD, and dual-slot DEK wrapping (#68, #261).
-import { bytesToBase64, base64ToBytes } from './encoding.mjs';
+import { bytesToBase64, base64ToBytes, concatBytes, encodeLengthPrefixed } from './encoding.mjs';
 
 export const MIN_PBKDF2_ITERATIONS = 600_000;
 export const VAULT_VERSION_AAD = 2;
@@ -50,13 +50,6 @@ function decodeExactBase64(value, name, expectedLength) {
   return bytes;
 }
 
-function encodeLengthPrefixed(bytes) {
-  const out = new Uint8Array(4 + bytes.byteLength);
-  new DataView(out.buffer).setUint32(0, bytes.byteLength, false);
-  out.set(bytes, 4);
-  return out;
-}
-
 function buildVaultAAD(version, kdf, iterations, saltBytes) {
   const enc = new TextEncoder();
   const parts = [
@@ -65,17 +58,17 @@ function buildVaultAAD(version, kdf, iterations, saltBytes) {
     encodeLengthPrefixed(enc.encode(String(iterations))),
     encodeLengthPrefixed(saltBytes),
   ];
-  const total = parts.reduce((sum, part) => sum + part.byteLength, 0);
-  const out = new Uint8Array(total);
-  let offset = 0;
-  for (const part of parts) {
-    out.set(part, offset);
-    offset += part.byteLength;
+  return concatBytes(parts);
+}
+
+function assertNonEmptyPassphrase(passphrase) {
+  if (typeof passphrase !== 'string' || passphrase.length === 0) {
+    throw new TypeError('Vault passphrase must be a non-empty string.');
   }
-  return out;
 }
 
 export async function deriveVaultKey(passphrase, saltBytes, iterations = MIN_PBKDF2_ITERATIONS) {
+  assertNonEmptyPassphrase(passphrase);
   if (iterations < MIN_PBKDF2_ITERATIONS || !Number.isInteger(iterations)) {
     throw new Error(`PBKDF2 iterations must be an integer >= ${MIN_PBKDF2_ITERATIONS}`);
   }
@@ -96,6 +89,7 @@ export async function deriveVaultKey(passphrase, saltBytes, iterations = MIN_PBK
 }
 
 export async function encryptVault(passphrase, profileObj, iterations = MIN_PBKDF2_ITERATIONS) {
+  assertNonEmptyPassphrase(passphrase);
   const salt = globalThis.crypto.getRandomValues(new Uint8Array(SALT_BYTES));
   const nonce = globalThis.crypto.getRandomValues(new Uint8Array(NONCE_BYTES));
   const key = await deriveVaultKey(passphrase, salt, iterations);
@@ -115,12 +109,15 @@ export async function encryptVault(passphrase, profileObj, iterations = MIN_PBKD
   };
 }
 
-export async function decryptVault(passphrase, envelope) {
+export async function decryptVault(passphrase, envelope, options = {}) {
   if (!envelope || typeof envelope !== 'object') {
     throw new Error('Invalid vault envelope.');
   }
-  // Explicit legacy v1 path (no version field, no AAD) for backward compatibility.
+  // Legacy v1 envelopes lack AAD; require explicit opt-in via { allowLegacyV1: true }.
   if (envelope.version === undefined) {
+    if (!options?.allowLegacyV1) {
+      throw new Error('Legacy v1 vault envelope lacks AAD; pass { allowLegacyV1: true } to decrypt.');
+    }
     const salt = decodeExactBase64(envelope.salt, 'salt', SALT_BYTES);
     const nonce = decodeExactBase64(envelope.nonce, 'nonce', NONCE_BYTES);
     const ciphertext = decodeExactBase64(envelope.ciphertext, 'ciphertext', null);
@@ -211,14 +208,7 @@ function buildDualDataAAD(version) {
     encodeLengthPrefixed(enc.encode(String(version))),
     encodeLengthPrefixed(enc.encode(DUAL_DATA_AAD_DOMAIN)),
   ];
-  const total = parts.reduce((sum, part) => sum + part.byteLength, 0);
-  const out = new Uint8Array(total);
-  let offset = 0;
-  for (const part of parts) {
-    out.set(part, offset);
-    offset += part.byteLength;
-  }
-  return out;
+  return concatBytes(parts);
 }
 
 async function wrapRawDEK(wrappingKey, rawDEK, kdf, iterations, salt, version = VAULT_VERSION_DUAL_AAD) {
@@ -286,6 +276,9 @@ function assertSupportedDualVersion(version) {
 }
 
 export async function encryptVaultDualSlot(profileObj, { passphrase, prfOutputBytes, iterations = MIN_PBKDF2_ITERATIONS } = {}) {
+  if (passphrase !== undefined) {
+    assertNonEmptyPassphrase(passphrase);
+  }
   if (!passphrase && !prfOutputBytes) {
     throw new Error('At least one wrapping slot (passphrase or prfOutputBytes) is required.');
   }

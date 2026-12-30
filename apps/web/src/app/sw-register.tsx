@@ -84,42 +84,14 @@ export function ServiceWorkerRegistrar() {
     <div
       role="status"
       aria-live="polite"
-      style={{
-        position: "fixed",
-        right: "1rem",
-        bottom: "1rem",
-        left: "1rem",
-        zIndex: 1000,
-        maxWidth: "28rem",
-        marginLeft: "auto",
-        display: "flex",
-        flexWrap: "wrap",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: "0.75rem",
-        padding: "0.875rem 1rem",
-        borderRadius: "0.75rem",
-        backgroundColor: "#24152f",
-        color: "#faf6f0",
-        boxShadow: "0 12px 32px rgba(0, 0, 0, 0.28)",
-      }}
-    >
-      <span style={{ fontSize: "0.9375rem", lineHeight: 1.4 }}>
+      className="sw-update-toast"
+        >
+      <span>
         {t("sw.update_available")}
       </span>
       <button
         type="button"
         onClick={handleUpdateNow}
-        style={{
-          padding: "0.5rem 0.875rem",
-          borderRadius: "0.5rem",
-          border: "1px solid rgba(250, 246, 240, 0.35)",
-          backgroundColor: "#faf6f0",
-          color: "#24152f",
-          fontWeight: 600,
-          fontSize: "0.875rem",
-          cursor: "pointer",
-        }}
       >
         {t("sw.update_now")}
       </button>

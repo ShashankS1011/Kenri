@@ -368,3 +368,49 @@ export function loadCachedCatalogSearch(
     return null;
   }
 }
+
+const CATALOG_CACHE_STORAGE_NAME = "kenri-catalog-v2";
+
+export interface ClearCatalogCacheResult {
+  removed: number;
+  cleared: boolean;
+}
+
+/**
+ * Clears all catalog search cache entries (`kenri:catalog:v1:*`) from localStorage
+ * and requests deletion of the `kenri-catalog-v2` CacheStorage bucket while
+ * preserving unrelated keys such as `kenri:locale`.
+ */
+export function clearCatalogCache(): ClearCatalogCacheResult {
+  if (typeof window === "undefined") return { removed: 0, cleared: false };
+
+  let removed = 0;
+  let cleared = false;
+  try {
+    const storage = window.localStorage;
+    const keysToRemove: string[] = [];
+    for (let index = 0; index < storage.length; index += 1) {
+      const key = storage.key(index);
+      if (key?.startsWith(CATALOG_CACHE_PREFIX)) {
+        keysToRemove.push(key);
+      }
+    }
+    for (const key of keysToRemove) {
+      storage.removeItem(key);
+      removed += 1;
+    }
+    cleared = true;
+  } catch {
+    // Clearing cache is best-effort when storage is unavailable or blocked.
+  }
+
+  try {
+    if (window.caches && typeof window.caches.delete === "function") {
+      void window.caches.delete(CATALOG_CACHE_STORAGE_NAME).catch(() => {});
+    }
+  } catch {
+    // CacheStorage may be blocked in restricted browsing contexts.
+  }
+
+  return { removed, cleared };
+}

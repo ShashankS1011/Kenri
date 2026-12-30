@@ -1,18 +1,38 @@
 import type { Metadata } from "next";
 import { workspaceKey } from "../lib/cloud-programs";
-import {
-  DEFAULT_LOCALE,
-  getLocaleDirection,
-} from "../lib/i18n";
+import { DEFAULT_LOCALE, getLocaleDirection } from "../lib/i18n";
 import { LocaleProvider } from "./locale-provider";
 import { SiteFooter, SiteHeader } from "./site-chrome";
 import { ServiceWorkerRegistrar } from "./sw-register";
 import "./globals.css";
 
+const title = "Kenri | Find public benefits and support";
+const description =
+  "Find public benefits by country and need, check eligibility privately, and follow official guidance.";
+const previewImage = {
+  url: "/og-image.png",
+  width: 1200,
+  height: 630,
+  alt: "Kenri: find public benefits and support",
+};
+
 export const metadata: Metadata = {
-  title: "Kenri | Find public benefits and support",
-  description:
-    "Find public benefits by country and need, check eligibility privately, and follow official guidance.",
+  metadataBase: new URL("https://kenri-sr.vercel.app"),
+  title,
+  description,
+  openGraph: {
+    type: "website",
+    siteName: "Kenri",
+    title,
+    description,
+    images: [previewImage],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description,
+    images: [previewImage],
+  },
 };
 
 export default function RootLayout({
@@ -24,7 +44,12 @@ export default function RootLayout({
   const showWorkspace = Boolean(workspaceKey);
 
   return (
-    <html lang={DEFAULT_LOCALE} dir={defaultDir} data-scroll-behavior="smooth" suppressHydrationWarning>
+    <html
+      lang={DEFAULT_LOCALE}
+      dir={defaultDir}
+      data-scroll-behavior="smooth"
+      suppressHydrationWarning
+    >
       <head>
         <meta
           httpEquiv="Content-Security-Policy"
