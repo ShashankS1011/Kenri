@@ -283,3 +283,21 @@ test('CSS tokens meet WCAG AA contrast ratios and global :focus-visible outline 
     );
   }
 });
+
+test('directional icons and hover shifts mirror in RTL locales', () => {
+  const css = readFileSync(path.join(webRoot, 'src/app/globals.css'), 'utf8');
+  for (const name of ['arrow', 'back', 'external']) {
+    assert.ok(css.includes('[dir="rtl"] svg[data-icon="' + name + '"]'), 'missing RTL mirror for ' + name);
+  }
+  assert.ok(css.includes('transform: scaleX(-1);'));
+  assert.ok(css.includes('[dir="rtl"] .button:hover svg, [dir="rtl"] button:hover svg { transform: translateX(-.22rem); }'));
+  assert.ok(css.includes('transform: translateX(-.22rem) scaleX(-1);'));
+  assert.ok(css.includes('[dir="rtl"] .program-card:hover .card-arrow { transform: translateX(-.14rem) scaleX(-1); }'));
+  assert.ok(css.includes('[dir="rtl"] .cliff-separator { transform: scaleX(-1); }'));
+  const icon = readFileSync(path.join(webRoot, 'src/app/ui-icon.tsx'), 'utf8');
+  assert.ok(icon.includes('data-icon={name}'));
+  const cliff = readFileSync(path.join(webRoot, 'src/app/programs/detail/cliff-effect-curve.tsx'), 'utf8');
+  assert.ok(cliff.includes('<bdi>{fmt(cliff.fromValue)}</bdi>'));
+  assert.ok(cliff.includes('className="cliff-separator"'));
+  assert.ok(cliff.includes('<bdi>{fmt(cliff.toValue)}</bdi>'));
+});

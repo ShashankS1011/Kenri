@@ -192,7 +192,7 @@ export function CliffEffectCurve({
                     aria-label={label}
                     onClick={() => setSelectedCliff(isSelected ? null : idx)}
                   >
-                    {fmt(cliff.fromValue)} → {fmt(cliff.toValue)}
+                    <bdi>{fmt(cliff.fromValue)}</bdi> <span className="cliff-separator" aria-hidden="true">{"→"}</span> <bdi>{fmt(cliff.toValue)}</bdi>
                   </button>
                 </li>
               );
