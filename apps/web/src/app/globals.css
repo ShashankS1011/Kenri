@@ -22,6 +22,10 @@
   --white: #fffdfa;
   --coral: #ffac88;
   --focus: #8c3c81;
+  --cliff-success: #117a4f;
+  --cliff-warning: #8a4a00;
+  --cliff-danger: #a1262a;
+  --cliff-neutral: #523665;
   --display: Fraunces, Georgia, serif;
   --ease: cubic-bezier(.22,.8,.22,1);
 }
@@ -38,6 +42,10 @@
     --white: #221b2a;
     --coral: #ffb08c;
     --focus: #f0a6e6;
+    --cliff-success: #6fe0a8;
+    --cliff-warning: #ffb26b;
+    --cliff-danger: #ff9aa5;
+    --cliff-neutral: #d9b8f0;
   }
 }
 
@@ -574,3 +582,7 @@ progress::-moz-progress-bar { background: #825697; }
   font-weight: 600;
   cursor: pointer;
 }
+
+.sw-update-toast { position: fixed; inset-inline: 1rem; bottom: 1rem; z-index: 1000; display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; max-width: 28rem; margin-inline-start: auto; padding: .875rem 1rem; border-radius: .75rem; background: var(--ink); color: var(--paper); box-shadow: 0 12px 32px rgb(0 0 0 / .28); }
+.sw-update-toast span { font-size: .9375rem; line-height: 1.4; }
+.sw-update-toast button { padding: .5rem .875rem; border: 1px solid color-mix(in srgb, var(--paper) 35%, transparent); border-radius: .5rem; background: var(--paper); color: var(--ink); font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer; }
