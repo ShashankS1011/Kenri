@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+const webRoot = 'apps/web';
 
 const OUT_PAGES = [
   { route: '/', file: 'apps/web/out/index.html' },
@@ -289,7 +290,7 @@ test('CSS tokens meet WCAG AA contrast ratios and global :focus-visible outline 
 });
 
 test('cliff outcome and update toast colors follow the active theme', () => {
-  const css = readFileSync(path.join(webRoot, 'src/app/globals.css'), 'utf8');
+  const css = fs.readFileSync(path.join(webRoot, 'src/app/globals.css'), 'utf8');
   const darkStart = css.indexOf('prefers-color-scheme: dark');
   assert.ok(darkStart >= 0, 'missing dark token block');
   const darkTokens = new Map();
@@ -300,14 +301,14 @@ test('cliff outcome and update toast colors follow the active theme', () => {
     const ratio = contrastRatio(darkTokens.get(token), darkTokens.get('--paper'));
     assert.ok(ratio >= 4.5, token + ' dark contrast ' + ratio.toFixed(2) + ' is below 4.5:1');
   }
-  const cliff = readFileSync(path.join(webRoot, 'src/app/programs/detail/cliff-effect-curve.tsx'), 'utf8');
+  const cliff = fs.readFileSync(path.join(webRoot, 'src/app/programs/detail/cliff-effect-curve.tsx'), 'utf8');
   for (const token of ['--cliff-success', '--cliff-warning', '--cliff-danger', '--cliff-neutral']) {
     assert.ok(cliff.includes('var(' + token + ')'), 'cliff curve should use ' + token);
   }
   for (const hex of ['#2f5d32', '#7a4a12', '#7a3040']) {
     assert.ok(!cliff.includes(hex), 'cliff curve should not hardcode ' + hex);
   }
-  const sw = readFileSync(path.join(webRoot, 'src/app/sw-register.tsx'), 'utf8');
+  const sw = fs.readFileSync(path.join(webRoot, 'src/app/sw-register.tsx'), 'utf8');
   assert.ok(sw.includes('className="sw-update-toast"'));
   assert.ok(!sw.includes('marginLeft'));
   assert.ok(!sw.includes('#24152f'));
