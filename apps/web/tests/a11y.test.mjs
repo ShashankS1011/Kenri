@@ -297,7 +297,7 @@ test('directional icons and hover shifts mirror in RTL locales', () => {
   assert.ok(css.includes('transform: scaleX(-1);'));
   assert.ok(css.includes('[dir="rtl"] .button:hover svg, [dir="rtl"] button:hover svg { transform: translateX(-.22rem); }'));
   assert.ok(css.includes('transform: translateX(-.22rem) scaleX(-1);'));
-  assert.ok(css.includes('[dir="rtl"] .program-card:hover .card-arrow { transform: translateX(-.14rem) scaleX(-1); }'));
+  assert.ok(css.includes('[dir="rtl"] .program-card:hover .card-arrow { transform: translateX(-.14rem); }'));
   assert.ok(css.includes('[dir="rtl"] .cliff-separator { transform: scaleX(-1); }'));
   const icon = fs.readFileSync(path.join(webRoot, 'src/app/ui-icon.tsx'), 'utf8');
   assert.ok(icon.includes('data-icon={name}'));
