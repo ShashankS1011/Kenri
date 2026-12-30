@@ -1,0 +1,93 @@
+{
+  "version": "1.0.0",
+  "rulepack": {
+    "schema_version": 1,
+    "id": "in.example.min-max-money",
+    "version": "0.1.0",
+    "status": "draft",
+    "jurisdiction": "IN",
+    "authority": "Example Standards Board (synthetic)",
+    "effective": {
+      "from": "2026-01-01"
+    },
+    "inputs": [
+      {
+        "id": "amount_a",
+        "type": "money"
+      }
+    ],
+    "criteria": [
+      {
+        "id": "min-money-check",
+        "kind": "require",
+        "when": "min(amount_a, other) >= 0",
+        "source": "spec",
+        "clause": "2(a)"
+      }
+    ]
+  },
+  "vectors": [
+    {
+      "name": "min_money_same_currency_rejected",
+      "scheme_id": "in.example.min-max-money",
+      "as_of": "2026-06-01",
+      "inputs": {
+        "amount_a": {
+          "amount": 100,
+          "currency": "USD"
+        },
+        "other": {
+          "amount": 200,
+          "currency": "USD"
+        }
+      },
+      "expected_error": "does not support money values"
+    },
+    {
+      "name": "min_money_currency_mismatch_rejected",
+      "scheme_id": "in.example.min-max-money",
+      "as_of": "2026-06-01",
+      "inputs": {
+        "amount_a": {
+          "amount": 100,
+          "currency": "USD"
+        },
+        "other": {
+          "amount": 100,
+          "currency": "INR"
+        }
+      },
+      "expected_error": "currency mismatch"
+    },
+    {
+      "name": "min_money_mixed_non_money_rejected",
+      "scheme_id": "in.example.min-max-money",
+      "as_of": "2026-06-01",
+      "inputs": {
+        "amount_a": {
+          "amount": 100,
+          "currency": "USD"
+        },
+        "other": 100
+      },
+      "expected_error": "cannot compare money with non-money"
+    },
+    {
+      "name": "min_money_missing_operand_propagates_needs_info",
+      "scheme_id": "in.example.min-max-money",
+      "as_of": "2026-06-01",
+      "inputs": {
+        "amount_a": {
+          "amount": 100,
+          "currency": "USD"
+        }
+      },
+      "expected_outcome": "needs_info",
+      "expected_missing_inputs": [
+        "other"
+      ],
+      "expected_rulepack_digest": "c45116224c47426044de2729ad5063dd050637f422b75dec74a5cf08e8a93f31",
+      "expected_decision_digest": "0553ae6f1f4a39943c0dccb07843b8d72b042a5b27ad239795585b42fad8c006"
+    }
+  ]
+}

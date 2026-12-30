@@ -395,6 +395,18 @@ func (c *evalCtx) evalCall(n *exprNode) (k3Val, error) {
 		if len(vals) == 0 {
 			return k3Val{}, fmt.Errorf("%s expects at least 1 argument", n.op)
 		}
+		if m0, isMoney := asMoney(vals[0].val); isMoney {
+			for _, v := range vals[1:] {
+				m, ok := asMoney(v.val)
+				if !ok {
+					return k3Val{}, fmt.Errorf("%s cannot compare money with non-money", n.op)
+				}
+				if _, err := CompareMoney(m0, m); err != nil {
+					return k3Val{}, fmt.Errorf("%s: %w", n.op, err)
+				}
+			}
+			return k3Val{}, fmt.Errorf("%s does not support money values", n.op)
+		}
 		best, ok := toDecimal(vals[0].val)
 		if !ok {
 			// Convert integral inputs (int, int64, json.Number, or integral float64) to Decimal for exact comparison.
@@ -405,8 +417,10 @@ func (c *evalCtx) evalCall(n *exprNode) (k3Val, error) {
 		if !ok {
 			return k3Val{}, fmt.Errorf("%s expects numbers", n.op)
 		}
-		bestVal := vals[0].val
 		for _, v := range vals[1:] {
+			if _, isMoney := asMoney(v.val); isMoney {
+				return k3Val{}, fmt.Errorf("%s cannot compare non-money with money", n.op)
+			}
 			cur, cok := toDecimal(v.val)
 			if !cok {
 				if iv, iok := toInt64(v.val); iok {
@@ -418,10 +432,14 @@ func (c *evalCtx) evalCall(n *exprNode) (k3Val, error) {
 			}
 			cmp := CompareDecimal(cur, best)
 			if (n.op == "min" && cmp < 0) || (n.op == "max" && cmp > 0) {
-				best, bestVal = cur, v.val
+				best = cur
 			}
 		}
-		return knownVal(bestVal, used), nil
+		norm := best.Normalize()
+		if norm.Scale == 0 {
+			return knownVal(norm.Scaled, used), nil
+		}
+		return knownVal(norm, used), nil
 	case "count":
 		if len(vals) != 1 {
 			return k3Val{}, fmt.Errorf("count expects 1 list argument")
@@ -450,7 +468,7 @@ func (c *evalCtx) evalCall(n *exprNode) (k3Val, error) {
 		for _, m := range items {
 			raw, exists := m[field]
 			if !exists {
-				c.addMissingField(missingFields, field, used)
+				c.addMissingListField(missingFields, n.args[0], vals[0].deps, field, used)
 				continue
 			}
 			if _, iok := toInt64(raw); !iok {
@@ -512,7 +530,7 @@ func (c *evalCtx) evalCall(n *exprNode) (k3Val, error) {
 		for _, m := range items {
 			raw, exists := m[field]
 			if !exists {
-				c.addMissingField(missingFields, field, used)
+				c.addMissingListField(missingFields, n.args[0], vals[0].deps, field, used)
 				continue
 			}
 			b, ok := raw.(bool)
@@ -533,6 +551,36 @@ func (c *evalCtx) evalCall(n *exprNode) (k3Val, error) {
 	default:
 		return k3Val{}, fmt.Errorf("unknown function %q", n.op)
 	}
+}
+
+func (c *evalCtx) addMissingListField(missing map[string]struct{}, listNode *exprNode, listDeps map[string]struct{}, field string, used map[string]struct{}) {
+	var owner string
+	if listNode != nil && listNode.kind == nodeIdent {
+		if listName, ok := listNode.val.(string); ok && listName != "" {
+			if _, isDerived := c.derived[listName]; !isDerived {
+				owner = listName
+			}
+		}
+	}
+	if owner == "" && len(listDeps) == 1 {
+		for k := range listDeps {
+			owner = k
+		}
+	}
+	if owner != "" {
+		qualified := owner + "." + field
+		if _, isDerived := c.derived[qualified]; isDerived || qualified == "as_of" {
+			missing[owner] = struct{}{}
+			return
+		}
+		missing[qualified] = struct{}{}
+		return
+	}
+	if len(listDeps) > 0 {
+		c.addMissingField(missing, field, listDeps)
+		return
+	}
+	c.addMissingField(missing, field, used)
 }
 
 func (c *evalCtx) addMissingField(missing map[string]struct{}, field string, used map[string]struct{}) {

@@ -1,6 +1,12 @@
 package engine
 
-import "testing"
+import (
+	"encoding/json"
+	"math"
+	"reflect"
+	"strings"
+	"testing"
+)
 
 func sampleRulepack() *Rulepack {
 	return &Rulepack{
@@ -207,5 +213,119 @@ func TestEvaluateIgnoresCallerSuppliedAsOf(t *testing.T) {
 		if in["as_of"] != override {
 			t.Errorf("caller's inputs were modified")
 		}
+	}
+}
+
+func TestMinMaxNormalizeMixedOperands(t *testing.T) {
+	env := map[string]any{
+		"f_frac":    float64(3.5),
+		"f_int":     float64(5.0),
+		"jn_frac":   json.Number("2.50"),
+		"jn_int":    json.Number("4.00"),
+		"dec_frac":  Decimal{Scaled: 125, Scale: 2},
+		"dec_trail": Decimal{Scaled: 300, Scale: 2},
+		"i_val":     int(2),
+		"i64_min":   int64(math.MinInt64),
+		"i64_max":   int64(math.MaxInt64),
+		"m_usd":     Money{Amount: 100, Currency: "USD"},
+		"m_usd2":    Money{Amount: 200, Currency: "USD"},
+		"m_inr":     Money{Amount: 100, Currency: "INR"},
+		"m_empty":   Money{Amount: 100, Currency: ""},
+	}
+
+	cases := []struct {
+		name string
+		expr string
+		want any
+	}{
+		{"min float64 frac wins", "min(f_frac, 5)", Decimal{Scaled: 35, Scale: 1}},
+		{"max float64 frac wins", "max(f_frac, 2)", Decimal{Scaled: 35, Scale: 1}},
+		{"min float64 integral normalized", "min(f_int, 10)", int64(5)},
+		{"max float64 integral normalized", "max(f_int, 2)", int64(5)},
+		{"min json.Number frac normalized", "min(jn_frac, 5)", Decimal{Scaled: 25, Scale: 1}},
+		{"max json.Number frac normalized", "max(jn_frac, 2)", Decimal{Scaled: 25, Scale: 1}},
+		{"min json.Number integral normalized", "min(jn_int, 10)", int64(4)},
+		{"max json.Number integral normalized", "max(jn_int, 2)", int64(4)},
+		{"min mixed json.Number and float64", "min(jn_frac, f_frac)", Decimal{Scaled: 25, Scale: 1}},
+		{"max mixed json.Number and float64", "max(jn_frac, f_frac)", Decimal{Scaled: 35, Scale: 1}},
+		{"min decimal frac and float64", "min(dec_frac, f_frac)", Decimal{Scaled: 125, Scale: 2}},
+		{"max decimal trailing zeros integral", "max(dec_trail, 2)", int64(3)},
+		{"min int normalized to int64", "min(i_val, 5)", int64(2)},
+		{"min int64 boundary", "min(i64_min, -1)", int64(math.MinInt64)},
+		{"max int64 boundary", "max(i64_max, 1)", int64(math.MaxInt64)},
+		{"min float64 composes with arithmetic", "min(f_frac, 5) + 1", Decimal{Scaled: 45, Scale: 1}},
+		{"max json.Number composes with arithmetic", "max(jn_frac, 2) + 1", Decimal{Scaled: 35, Scale: 1}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := evalExprForTest(t, tc.expr, env)
+			if err != nil {
+				t.Fatalf("%q: unexpected error: %v", tc.expr, err)
+			}
+			if got != tc.want {
+				t.Fatalf("%q: got %T(%#v), want %T(%#v)", tc.expr, got, got, tc.want, tc.want)
+			}
+		})
+	}
+
+	errCases := []struct {
+		name    string
+		expr    string
+		wantSub string
+	}{
+		{"min single money", "min(m_usd)", "money"},
+		{"max same currency money", "max(m_usd, m_usd2)", "money"},
+		{"min currency mismatch", "min(m_usd, m_inr)", "currency mismatch"},
+		{"max currency mismatch after matching pair", "max(m_usd, m_usd2, m_inr)", "currency mismatch"},
+		{"min empty currency", "min(m_empty, m_usd)", "missing currency code"},
+		{"min money vs non-money", "min(m_usd, 100)", "cannot compare money with non-money"},
+		{"max non-money vs money", "max(100, m_usd)", "cannot compare non-money with money"},
+		{"min nan float64", "min(nan, 1)", "expects numbers"},
+	}
+	env["nan"] = math.NaN()
+	for _, tc := range errCases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := evalExprForTest(t, tc.expr, env)
+			if err == nil {
+				t.Fatalf("%q: expected error containing %q, got %#v", tc.expr, tc.wantSub, got)
+			}
+			if !strings.Contains(strings.ToLower(err.Error()), tc.wantSub) {
+				t.Fatalf("%q: error %q does not contain %q", tc.expr, err.Error(), tc.wantSub)
+			}
+		})
+	}
+
+	missingCases := []struct {
+		name     string
+		expr     string
+		wantDeps []string
+	}{
+		{"min missing left operand", "min(missing_a, 5)", []string{"missing_a"}},
+		{"max missing right operand", "max(5, missing_a)", []string{"missing_a"}},
+		{"min missing both operands", "min(missing_b, missing_a)", []string{"missing_a", "missing_b"}},
+		{"min money with missing operand propagates unknown", "min(m_usd, missing_a)", []string{"missing_a"}},
+		{"max missing operand with money propagates unknown", "max(missing_a, m_usd)", []string{"missing_a"}},
+		{"min missing operand propagates through arithmetic", "min(missing_a, 5) + 1", []string{"missing_a"}},
+		{"max missing operand propagates through comparison", "max(missing_a, 5) >= 3", []string{"missing_a"}},
+	}
+	for _, tc := range missingCases {
+		t.Run(tc.name, func(t *testing.T) {
+			n, err := parseExpr(tc.expr)
+			if err != nil {
+				t.Fatalf("%q: parse error: %v", tc.expr, err)
+			}
+			ctx := &evalCtx{env: env}
+			got, err := ctx.eval(n)
+			if err != nil {
+				t.Fatalf("%q: unexpected error: %v", tc.expr, err)
+			}
+			if got.known {
+				t.Fatalf("%q: expected unknown result, got known %#v", tc.expr, got.val)
+			}
+			gotDeps := sortedKeys(got.deps)
+			if !reflect.DeepEqual(gotDeps, tc.wantDeps) {
+				t.Fatalf("%q: missing deps = %#v, want %#v", tc.expr, gotDeps, tc.wantDeps)
+			}
+		})
 	}
 }

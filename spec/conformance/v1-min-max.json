@@ -1,0 +1,109 @@
+{
+  "version": "1.0.0",
+  "rulepack": {
+    "schema_version": 1,
+    "id": "in.example.min-max",
+    "version": "0.1.0",
+    "status": "draft",
+    "jurisdiction": "IN",
+    "authority": "Example Standards Board (synthetic)",
+    "effective": {
+      "from": "2026-01-01"
+    },
+    "inputs": [
+      {
+        "id": "frac_a",
+        "type": "decimal"
+      },
+      {
+        "id": "int_b",
+        "type": "int"
+      }
+    ],
+    "criteria": [
+      {
+        "id": "min-frac-arith",
+        "kind": "require",
+        "when": "(min(frac_a, int_b) + 1) == 3.5",
+        "source": "spec",
+        "clause": "1(a)"
+      },
+      {
+        "id": "max-int-normalized",
+        "kind": "require",
+        "when": "max(frac_a, int_b) == 5",
+        "source": "spec",
+        "clause": "1(b)"
+      },
+      {
+        "id": "max-int64-boundary",
+        "kind": "require",
+        "when": "max(9223372036854775807, int_b) == 9223372036854775807",
+        "source": "spec",
+        "clause": "1(c)"
+      },
+      {
+        "id": "min-int64-boundary",
+        "kind": "require",
+        "when": "min(-9223372036854775807 - 1, -1) == -9223372036854775807 - 1",
+        "source": "spec",
+        "clause": "1(d)"
+      }
+    ]
+  },
+  "vectors": [
+    {
+      "name": "min_max_normalizes_and_composes_with_arithmetic",
+      "scheme_id": "in.example.min-max",
+      "as_of": "2026-06-01",
+      "inputs": {
+        "frac_a": 2.5,
+        "int_b": 5
+      },
+      "expected_outcome": "eligible",
+      "expected_missing_inputs": [],
+      "expected_rulepack_digest": "e3ac071e8d3c9810505729c4ea91c0b15a4414e93ea520dd08cb3bcd84f75b6c",
+      "expected_decision_digest": "ac0d9fdad16a517abbc28225600002a71625553ece206c3c4e3b42e98b2eaeaf"
+    },
+    {
+      "name": "min_max_decimal_max_fails_integral_equality",
+      "scheme_id": "in.example.min-max",
+      "as_of": "2026-06-01",
+      "inputs": {
+        "frac_a": 5.5,
+        "int_b": 2
+      },
+      "expected_outcome": "ineligible",
+      "expected_missing_inputs": [],
+      "expected_rulepack_digest": "e3ac071e8d3c9810505729c4ea91c0b15a4414e93ea520dd08cb3bcd84f75b6c",
+      "expected_decision_digest": "297679064d9afafc514384d53132c0179f3809d972fda2b02dd34bb5593b7a85"
+    },
+    {
+      "name": "min_max_missing_operand_propagates_needs_info",
+      "scheme_id": "in.example.min-max",
+      "as_of": "2026-06-01",
+      "inputs": {
+        "frac_a": 2.5
+      },
+      "expected_outcome": "needs_info",
+      "expected_missing_inputs": [
+        "int_b"
+      ],
+      "expected_rulepack_digest": "e3ac071e8d3c9810505729c4ea91c0b15a4414e93ea520dd08cb3bcd84f75b6c",
+      "expected_decision_digest": "acb452dfea896c10a064d3033e29e100a6f0c1a07bd58583a8dffe348f2a074c"
+    },
+    {
+      "name": "min_max_missing_all_operands_propagates_sorted_missing_inputs",
+      "scheme_id": "in.example.min-max",
+      "as_of": "2026-06-01",
+      "inputs": {},
+      "expected_outcome": "needs_info",
+      "expected_missing_inputs": [
+        "frac_a",
+        "int_b"
+      ],
+      "expected_rulepack_digest": "e3ac071e8d3c9810505729c4ea91c0b15a4414e93ea520dd08cb3bcd84f75b6c",
+      "expected_decision_digest": "06577b8390aae42c83917d1084329920e54df7679426c42b58bee0f7f55894db"
+    }
+  ]
+}

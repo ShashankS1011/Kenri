@@ -198,9 +198,9 @@ func TestAggregateMissingFieldAttribution(t *testing.T) {
 		when  string
 		field string
 	}{
-		{name: "sum", when: `sum(members, "income") >= 0`, field: "income"},
-		{name: "any", when: `any(members, "flag")`, field: "flag"},
-		{name: "all", when: `all(members, "flag")`, field: "flag"},
+		{name: "sum", when: `sum(members, "income") >= 0`, field: "members.income"},
+		{name: "any", when: `any(members, "flag")`, field: "members.flag"},
+		{name: "all", when: `all(members, "flag")`, field: "members.flag"},
 	}
 
 	for _, tt := range tests {
@@ -229,6 +229,146 @@ func TestAggregateMissingFieldAttribution(t *testing.T) {
 			}
 			if len(dec.MissingInputs) != 1 || dec.MissingInputs[0] != tt.field {
 				t.Fatalf("expected missing field %q, got %v", tt.field, dec.MissingInputs)
+			}
+		})
+	}
+}
+
+func TestAggregatePartialMembersMissingFieldAttribution(t *testing.T) {
+	tests := []struct {
+		name    string
+		when    string
+		members []map[string]any
+		want    string
+	}{
+		{
+			name: "sum partial income",
+			when: `sum(members, "income") <= 500000`,
+			members: []map[string]any{
+				{"income": 150000},
+				{"is_senior": true},
+			},
+			want: "members.income",
+		},
+		{
+			name: "any partial flag",
+			when: `any(members, "is_senior")`,
+			members: []map[string]any{
+				{"is_senior": false},
+				{"income": 100000},
+			},
+			want: "members.is_senior",
+		},
+		{
+			name: "all partial flag",
+			when: `all(members, "resident")`,
+			members: []map[string]any{
+				{"resident": true},
+				{"income": 100000},
+			},
+			want: "members.resident",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rp := &Rulepack{
+				SchemaVersion: 1,
+				ID:            "in.example.aggregate-partial-missing",
+				Version:       "0.1.0",
+				Status:        "draft",
+				Jurisdiction:  "IN",
+				Authority:     "Example Welfare Board",
+				Effective:     EffectiveInterval{From: "2026-01-01"},
+				Inputs:        []InputSpec{{ID: "members", Type: "list<person>"}},
+				Criteria: []Criterion{
+					{ID: "aggregate", Kind: "require", When: tt.when, Source: "notif", Clause: "1(a)"},
+				},
+			}
+			dec, err := Evaluate(rp, Inputs{"members": tt.members}, "2026-06-01", Options{})
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if dec.Outcome != OutcomeNeedsInfo {
+				t.Fatalf("expected needs_info, got %s", dec.Outcome)
+			}
+			if len(dec.MissingInputs) != 1 || dec.MissingInputs[0] != tt.want {
+				t.Fatalf("expected missing_inputs [%q], got %v", tt.want, dec.MissingInputs)
+			}
+		})
+	}
+}
+
+func TestAggregateMissingFieldQualifiedDerivedCollision(t *testing.T) {
+	rp := &Rulepack{
+		SchemaVersion: 1,
+		ID:            "in.example.aggregate-qualified-derived-collision",
+		Version:       "0.1.0",
+		Status:        "draft",
+		Jurisdiction:  "IN",
+		Authority:     "Example Welfare Board",
+		Effective:     EffectiveInterval{From: "2026-01-01"},
+		Inputs:        []InputSpec{{ID: "members", Type: "list<person>"}},
+		Derived:       []DerivedSpec{{ID: "members.income", Expr: "1"}},
+		Criteria: []Criterion{
+			{ID: "aggregate", Kind: "require", When: `sum(members, "income") >= 0`, Source: "notif", Clause: "1(a)"},
+		},
+	}
+	dec, err := Evaluate(rp, Inputs{
+		"members": []map[string]any{{}},
+	}, "2026-06-01", Options{})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if dec.Outcome != OutcomeNeedsInfo {
+		t.Fatalf("expected needs_info, got %s", dec.Outcome)
+	}
+	if len(dec.MissingInputs) != 1 || dec.MissingInputs[0] != "members" {
+		t.Fatalf("expected missing_inputs [\"members\"], got %v", dec.MissingInputs)
+	}
+}
+
+func TestAggregateDerivedListAliasWithInputSelector(t *testing.T) {
+	tests := []struct {
+		name string
+		when string
+	}{
+		{name: "sum", when: `sum(group, selector) >= 0`},
+		{name: "any", when: `any(group, selector)`},
+		{name: "all", when: `all(group, selector)`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rp := &Rulepack{
+				SchemaVersion: 1,
+				ID:            "in.example.aggregate-derived-alias-selector",
+				Version:       "0.1.0",
+				Status:        "draft",
+				Jurisdiction:  "IN",
+				Authority:     "Example Welfare Board",
+				Effective:     EffectiveInterval{From: "2026-01-01"},
+				Inputs: []InputSpec{
+					{ID: "members", Type: "list<person>"},
+					{ID: "selector", Type: "string"},
+				},
+				Derived: []DerivedSpec{{ID: "group", Expr: "members"}},
+				Criteria: []Criterion{
+					{ID: "aggregate", Kind: "require", When: tt.when, Source: "notif", Clause: "1(a)"},
+				},
+			}
+			dec, err := Evaluate(rp, Inputs{
+				"members":  []map[string]any{{}},
+				"selector": "income",
+			}, "2026-06-01", Options{})
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if dec.Outcome != OutcomeNeedsInfo {
+				t.Fatalf("expected needs_info, got %s", dec.Outcome)
+			}
+			if len(dec.MissingInputs) != 1 || dec.MissingInputs[0] != "members.income" {
+				t.Fatalf("expected missing_inputs [\"members.income\"], got %v", dec.MissingInputs)
 			}
 		})
 	}

@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useI18n } from "./locale-provider";
 
 export function ServiceWorkerRegistrar() {
+  const { t } = useI18n();
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
   const updateAcceptedRef = useRef(false);
   const refreshingRef = useRef(false);
@@ -85,13 +87,13 @@ export function ServiceWorkerRegistrar() {
       className="sw-update-toast"
         >
       <span>
-        A new version of Kenri is available.
+        {t("sw.update_available")}
       </span>
       <button
         type="button"
         onClick={handleUpdateNow}
       >
-        Update now
+        {t("sw.update_now")}
       </button>
     </div>
   );
