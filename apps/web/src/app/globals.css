@@ -571,9 +571,11 @@ progress::-moz-progress-bar { background: #825697; }
 .cliff-marker[aria-pressed="true"] { background: var(--violet); border-color: var(--violet); color: var(--white); }
 .cliff-marker-detail { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .85rem; margin-top: .5rem; font-size: .84rem; color: var(--ink); }
 [dir="rtl"] svg[data-icon="arrow"], [dir="rtl"] svg[data-icon="back"], [dir="rtl"] svg[data-icon="external"] { transform: scaleX(-1); }
-[dir="rtl"] .button:hover svg, [dir="rtl"] button:hover svg { transform: translateX(-.22rem); }
-[dir="rtl"] .button:hover svg[data-icon="arrow"], [dir="rtl"] .button:hover svg[data-icon="back"], [dir="rtl"] .button:hover svg[data-icon="external"], [dir="rtl"] button:hover svg[data-icon="arrow"], [dir="rtl"] button:hover svg[data-icon="back"], [dir="rtl"] button:hover svg[data-icon="external"] { transform: translateX(-.22rem) scaleX(-1); }
-[dir="rtl"] .program-card:hover .card-arrow { transform: translateX(-.14rem) scaleX(-1); }
+@media (prefers-reduced-motion: no-preference) {
+  [dir="rtl"] .button:hover svg, [dir="rtl"] button:hover svg { transform: translateX(-.22rem); }
+  [dir="rtl"] .button:hover svg[data-icon="arrow"], [dir="rtl"] .button:hover svg[data-icon="back"], [dir="rtl"] .button:hover svg[data-icon="external"], [dir="rtl"] button:hover svg[data-icon="arrow"], [dir="rtl"] button:hover svg[data-icon="back"], [dir="rtl"] button:hover svg[data-icon="external"] { transform: translateX(-.22rem) scaleX(-1); }
+  [dir="rtl"] .program-card:hover .card-arrow { transform: translateX(-.14rem); }
+}
 .cliff-separator { display: inline-block; }
 [dir="rtl"] .cliff-separator { transform: scaleX(-1); }
 
