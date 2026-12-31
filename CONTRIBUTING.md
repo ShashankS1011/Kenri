@@ -40,7 +40,7 @@ Use the URL printed by Next.js. The portal builds the Go runtime and rulepack as
 | Area | What reviewers expect |
 | --- | --- |
 | Go engine or service | Format touched Go files with `gofmt`. Keep input validation and return contracts consistent. For decision changes, add evidence for the ordinary case, missing data and the nearest boundary. |
-| Rulepack | Cite the issuing authority, record the relevant clause and use synthetic test data. Include the effective date and test an affected threshold from both sides. [Rulepack authoring](docs/rulepack-authoring.md) |
+| Rulepack | Cite the issuing authority, record the relevant clause and use synthetic test data. Include the effective date and test an affected threshold from both sides. [Rulepack quickstart](docs/rulepack-quickstart.md) and [rulepack authoring](docs/rulepack-authoring.md) |
 | Portal | Use semantic controls, visible labels and keyboard focus. Check narrow viewports, unknown answers and loading or failure states. Keep personal answers inside the tab. [Threat model](docs/threat-model.md) |
 | Documentation | Put commands near the decisions they support. Run them from the stated directory, describe the expected output and identify limitations that affect readers. |
 | GitHub automation | Document the event, token permissions and check name. Keep fork-provided code in read-only CI. Test changes to assignment, scoring or approval logic with mocked GitHub data. [Guard tests](.github/scripts/wocs-guard.test.js) |
