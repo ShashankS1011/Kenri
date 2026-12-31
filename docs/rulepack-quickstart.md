@@ -12,36 +12,75 @@ This creates `rulepacks/xx/draft/my-scheme/` with `scheme.yaml`, `OWNERS` and a 
 
 ## 2. Write one working rule
 
-The starter pack already contains a complete minimal example. Its shape is the pattern to copy:
+The starter pack already contains a complete minimal example. Its shape is the pattern to copy. Keep the starter `minimum_age` parameter together with the age input, the age criterion and the boundary tests below, or remove the parameter as well. Leaving an unused parameter behind makes the mutation check fail, because no test can tell its mutated values apart. The example cites the starter `todo` source, so it lints as copied. Replace that source with the real official source before the pack leaves draft status.
+
+The dates below assume `effective.from` is 2026-06-01. The scaffold sets `effective.from` to the current UTC date instead, so when your pack has a different effective date, move the parameter start date and every `as_of` date with it. Cases that exercise the rules belong on or after the effective date, with one case on the day before it.
 
 ```yaml
 inputs:
+  - id: age
+    type: int
+    mutable: true
+    ask: q.age
   - id: enrolled
     type: bool
     mutable: true
     ask: q.enrolled
+parameters:
+  - id: minimum_age
+    type: int
+    values:
+      - from: 2026-06-01
+        value: 18
+    source: todo
+    clause: "TODO"
 criteria:
+  - id: minimum-age
+    kind: require
+    when: "age >= minimum_age"
+    source: todo
+    clause: "TODO"
+    reason_key: r.below_minimum_age
   - id: enrolled
     kind: require
     when: "enrolled"
-    source: notif
-    clause: "3(c)"
+    source: todo
+    clause: "TODO"
     reason_key: r.not_enrolled
 tests:
-  - name: enrolled is eligible
+  - name: meets the minimum age and is enrolled
     as_of: 2026-06-01
     given:
+      age: 18
       enrolled: true
     expect: eligible
     expect_criteria:
+      minimum-age: true
+      enrolled: true
+  - name: one year below the minimum age
+    as_of: 2026-06-01
+    given:
+      age: 17
+      enrolled: true
+    expect: ineligible
+    expect_criteria:
+      minimum-age: false
       enrolled: true
   - name: missing enrolment needs info
     as_of: 2026-06-01
-    given: {}
+    given:
+      age: 18
     expect: needs_info
     expect_missing: [enrolled]
     expect_criteria:
+      minimum-age: true
       enrolled: unknown
+  - name: day before the rules take effect
+    as_of: 2026-05-31
+    given:
+      age: 18
+      enrolled: true
+    expect: not_in_force
 ```
 
 For a complete synthetic pack with thresholds, boundaries and missing answers, read the [merit scholarship fixture](../rulepacks/in/example/merit-scholarship/0.2.0.yaml). Two assertion fields do most of the work in tests:
@@ -60,7 +99,7 @@ go run ./tools/rulepack-lint ./rulepacks
 go run ./tools/rulepack-test --mutate ./rulepacks
 ```
 
-Lint checks the pack structure and metadata. The test command runs every embedded case, and `--mutate` also moves each integer parameter by one in either direction. A surviving mutation means no case would change outcome at that boundary, so add a case on both sides of the threshold, dated on or after the parameter takes effect. Check the exit code as well as the printed summary. Note that lint does not catch test dates that disagree with `effective.from`; the mutation run does.
+Lint checks the pack structure and metadata. The test command runs every embedded case, and `--mutate` also moves each integer parameter by one in either direction, flips comparison operators, and shifts `effective.from` and `effective.to` by one day in either direction. A surviving mutation means no case would change outcome at that boundary. For a parameter, add a case on both sides of the threshold, dated on or after the parameter takes effect. For the effective dates, add a case on `effective.from` itself and one on the preceding day expecting `not_in_force`, and when `effective.to` is set, a case on that date and one on the following day. Threshold cases alone do not pin the effective dates, so a pack can pass every threshold check and still let both date mutations survive. Check the exit code as well as the printed summary.
 
 To check one pack while iterating, pass its directory instead of `./rulepacks`. Both commands accept any path under the tree.
 
